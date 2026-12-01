@@ -33,7 +33,6 @@ public:
     short m_oldQuadDisplay{ 1 };
 };
 
-
 //---------------------------------------------------------------------
 // BlockJigScale
 class BlockJigScale : public AcEdJig
