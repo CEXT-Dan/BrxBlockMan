@@ -4,53 +4,117 @@
 //---------------------------------------------------------------------
 // BlockJig 
 BlockJig::BlockJig(const AcDbObjectId& btrid, double scale, double rotation)
+    : m_pRef(std::make_unique<AcDbBlockReference>(AcGePoint3d::kOrigin, btrid))
 {
-    m_pRef.reset(new AcDbBlockReference(AcGePoint3d::kOrigin, btrid));
+    resbuf rb{};
+    if (acedGetVar(_T("ROLLOVERTIPS"), &rb) == RTNORM)
+    {
+        m_oldRolloverTips = rb.resval.rint;
+        rb.resval.rint = 0;
+        acedSetVar(_T("ROLLOVERTIPS"), &rb);
+    }
+
+    if (acedGetVar(_T("QUADDISPLAY"), &rb) == RTNORM)
+    {
+        m_oldQuadDisplay = rb.resval.rint;
+        rb.resval.rint = 0;
+        acedSetVar(_T("QUADDISPLAY"), &rb);
+    }
+
     m_pRef->setDatabaseDefaults();
     AcGeMatrix3d matUcs;
     acedGetCurrentUCS(matUcs);
-    AcGePoint3d ucsOrigin;
-    AcGeVector3d xAxis, yAxis, zAxis;
-    matUcs.getCoordSystem(ucsOrigin, xAxis, yAxis, zAxis);
-    matUcs = matUcs * AcGeMatrix3d::rotation(rotation, AcGeVector3d::kZAxis);
-    matUcs = matUcs * AcGeMatrix3d::scaling(scale);
+    matUcs *= AcGeMatrix3d::rotation(rotation, AcGeVector3d::kZAxis);
+    matUcs *= AcGeMatrix3d::scaling(scale);
     m_pRef->transformBy(matUcs);
+    s_pActiveJig = this;
+    acedRegisterWatchWinMsg(BlockJig::watchWinMsgFn);
 }
 
-AcEdJig::DragStatus BlockJig::sampler(void)
+BlockJig::~BlockJig()
 {
+    acedRemoveWatchWinMsg(BlockJig::watchWinMsgFn);
+    if (s_pActiveJig == this)
+        s_pActiveJig = nullptr;
+    resbuf rb{};
+    rb.restype = RTSHORT;
+    rb.resval.rint = m_oldRolloverTips;
+    acedSetVar(_T("ROLLOVERTIPS"), &rb);
+    rb.resval.rint = m_oldQuadDisplay;
+    acedSetVar(_T("QUADDISPLAY"), &rb);
+}
+
+void BlockJig::watchWinMsgFn(const MSG* pMsg)
+{
+    if (pMsg->message == WM_KEYDOWN && !(pMsg->lParam & 0x40000000) && s_pActiveJig != nullptr)
+    {
+        constexpr double kHalfPi = std::numbers::pi / 2.0;
+
+        switch (pMsg->wParam)
+        {
+            case VK_RIGHT:
+                s_pActiveJig->rotateBy(-kHalfPi);
+                break;
+            case VK_LEFT:
+                s_pActiveJig->rotateBy(kHalfPi);
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+void BlockJig::rotateBy(double angleRad)
+{
+    if (!m_pRef)
+        return;
+
+    const auto rotMat = AcGeMatrix3d::rotation(angleRad, m_pRef->normal(), m_curpnt);
+    m_pRef->transformBy(rotMat);
+
+    m_bForceUpdate = true;
+    update();
+    acedUpdateDisplay();
+}
+
+AcEdJig::DragStatus BlockJig::sampler()
+{
+    if (m_bForceUpdate)
+    {
+        m_bForceUpdate = false;
+        return AcEdJig::kNormal;
+    }
+
     setUserInputControls(AcEdJig::kAccept3dCoordinates);
-    if (auto result = acquirePoint(m_curpnt); result == AcEdJig::kCancel)
-        return AcEdJig::kCancel;
-    return AcEdJig::kNormal;
+    AcGePoint3d tempPt;
+    if (auto result = acquirePoint(tempPt); result == AcEdJig::kNormal)
+    {
+        if (tempPt.isEqualTo(m_curpnt))
+            return AcEdJig::kNoChange;
+        m_curpnt = tempPt;
+        return AcEdJig::kNormal;
+    }
+    else
+    {
+        return result;
+    }
 }
 
-Adesk::Boolean BlockJig::update(void)
+Adesk::Boolean BlockJig::update()
 {
-    if (m_pRef->setPosition(m_curpnt) == eOk)
-        return kTrue;
-    return kFalse;
+    return (m_pRef->setPosition(m_curpnt) == Acad::eOk) ? Adesk::kTrue : Adesk::kFalse;
 }
 
-AcDbEntity* BlockJig::entity(void) const
+AcDbEntity* BlockJig::entity() const
 {
     return m_pRef.get();
 }
 
-Acad::PromptStatus BlockJig::doit(void)
+Acad::PromptStatus BlockJig::doit()
 {
-    setDispPrompt(_T("\nInsertion Point: "));
-    DragStatus stat = drag();
-    if (stat == AcEdJig::kNormal)
-        return Acad::eNormal;
-    return Acad::eFailed;
+    setDispPrompt(_T("\nInsertion Point (Left/Right arrows to rotate 90°): "));
+    return (drag() == AcEdJig::kNormal) ? Acad::eNormal : Acad::eFailed;
 }
-
-const AcGePoint3d& BlockJig::getPoint() const
-{
-    return m_curpnt;
-}
-
 
 //---------------------------------------------------------------------
 // BlockJigScale
@@ -71,6 +135,7 @@ BlockJigScale::BlockJigScale(const AcDbObjectId& btrid, const AcGePoint3d& pos, 
 
 AcEdJig::DragStatus BlockJigScale::sampler(void)
 {
+    setSpecialCursorType(AcEdJig::kRubberBand);
     setUserInputControls(AcEdJig::kNullResponseAccepted);
     if (auto result = acquireDist(m_curScale, m_pos); result == AcEdJig::kCancel)
         return AcEdJig::kCancel;
@@ -130,6 +195,7 @@ BlockJigRotate::BlockJigRotate(const AcDbObjectId& btrid, const AcGePoint3d& pos
 
 AcEdJig::DragStatus BlockJigRotate::sampler(void)
 {
+    setSpecialCursorType(AcEdJig::kRubberBand);
     setUserInputControls(AcEdJig::kNullResponseAccepted);
     if (auto result = acquireAngle(m_curAng, m_pos); result == AcEdJig::kCancel)
         return AcEdJig::kCancel;

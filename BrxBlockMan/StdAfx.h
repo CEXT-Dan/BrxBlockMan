@@ -71,6 +71,7 @@
 #include <sstream>
 #include <algorithm>
 #include <filesystem>
+#include <numbers>
 
 //-----------------------------------------------------------------------------
 #include <afxwin.h>				//- MFC core and standard components

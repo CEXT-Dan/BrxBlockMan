@@ -453,7 +453,10 @@ Acad::ErrorStatus BlockWorker::xformBlockJig(const AcDbObjectId& id, AcGePoint3d
 
     BlockJig jig(id, scale, rotation);
     if (jig.doit() == Acad::eNormal)
+    {
         point = jig.getPoint();
+        rotation = jig.getRotation();
+    }
 
     if (GETBIT(flags, OnScreenFlags::Scale))
     {
