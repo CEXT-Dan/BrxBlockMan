@@ -68,13 +68,10 @@ void BlockJig::rotateBy(double angleRad)
 {
     if (!m_pRef)
         return;
-
     const auto rotMat = AcGeMatrix3d::rotation(angleRad, m_pRef->normal(), m_curpnt);
     m_pRef->transformBy(rotMat);
-
     m_bForceUpdate = true;
     update();
-    acedUpdateDisplay();
 }
 
 AcEdJig::DragStatus BlockJig::sampler()
@@ -84,9 +81,8 @@ AcEdJig::DragStatus BlockJig::sampler()
         m_bForceUpdate = false;
         return AcEdJig::kNormal;
     }
-
-    setUserInputControls(AcEdJig::kAccept3dCoordinates);
     AcGePoint3d tempPt;
+    setUserInputControls(AcEdJig::kAccept3dCoordinates);
     if (auto result = acquirePoint(tempPt); result == AcEdJig::kNormal)
     {
         if (tempPt.isEqualTo(m_curpnt))
