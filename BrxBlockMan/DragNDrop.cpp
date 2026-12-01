@@ -11,7 +11,7 @@ BOOL CBlkFileDropTarget::OnDrop(CWnd* pWnd, COleDataObject* pDataObject,
 DROPEFFECT  CBlkFileDropTarget::OnDropEx(CWnd* pWnd, COleDataObject* pDataObject,
     DROPEFFECT dropDefault, DROPEFFECT dropList, CPoint point)
 {
-    return DROPEFFECT_MOVE; 
+    return DROPEFFECT_MOVE;
 }
 
 DROPEFFECT CBlkFileDropTarget::OnDragEnter(CWnd* pWnd, COleDataObject* pDataObject,

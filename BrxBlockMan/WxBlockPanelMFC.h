@@ -29,17 +29,17 @@ class WxBlockPanel : public wxPanel
 public:
     // Constructors
     WxBlockPanel();
-    WxBlockPanel(wxWindow* parent, 
-        wxWindowID id = SYMBOL_WXBLOCKPANEL_IDNAME, 
-        const wxPoint& pos = SYMBOL_WXBLOCKPANEL_POSITION, 
-        const wxSize& size = SYMBOL_WXBLOCKPANEL_SIZE, 
+    WxBlockPanel(wxWindow* parent,
+        wxWindowID id = SYMBOL_WXBLOCKPANEL_IDNAME,
+        const wxPoint& pos = SYMBOL_WXBLOCKPANEL_POSITION,
+        const wxSize& size = SYMBOL_WXBLOCKPANEL_SIZE,
         long style = SYMBOL_WXBLOCKPANEL_STYLE);
 
     // Creation
-    bool Create(wxWindow* parent, 
-        wxWindowID id = SYMBOL_WXBLOCKPANEL_IDNAME, 
-        const wxPoint& pos = SYMBOL_WXBLOCKPANEL_POSITION, 
-        const wxSize& size = SYMBOL_WXBLOCKPANEL_SIZE, 
+    bool Create(wxWindow* parent,
+        wxWindowID id = SYMBOL_WXBLOCKPANEL_IDNAME,
+        const wxPoint& pos = SYMBOL_WXBLOCKPANEL_POSITION,
+        const wxSize& size = SYMBOL_WXBLOCKPANEL_SIZE,
         long style = SYMBOL_WXBLOCKPANEL_STYLE);
 
     ~WxBlockPanel();

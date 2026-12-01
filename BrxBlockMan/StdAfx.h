@@ -228,7 +228,7 @@ using AcDbAcDbPolylineUPtr = AcDbObjectUPtr<AcDbPolyline>;
 typedef AcDbObjectPointer<AcDbPolyline>AcDbPolylinePointer;
 
 
-enum OnScreenFlags 
+enum OnScreenFlags
 {
     None = 0,
     Rotate = 1 << 0,
