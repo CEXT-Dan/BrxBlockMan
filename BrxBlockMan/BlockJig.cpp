@@ -1,10 +1,7 @@
 #include "stdafx.h"
 #include "BlockJig.h"
 
-//---------------------------------------------------------------------
-// BlockJig 
-BlockJig::BlockJig(const AcDbObjectId& btrid, double scale, double rotation)
-    : m_pRef(std::make_unique<AcDbBlockReference>(AcGePoint3d::kOrigin, btrid))
+AutoSysVar::AutoSysVar()
 {
     resbuf rb{};
     if (acedGetVar(_T("ROLLOVERTIPS"), &rb) == RTNORM)
@@ -13,14 +10,29 @@ BlockJig::BlockJig(const AcDbObjectId& btrid, double scale, double rotation)
         rb.resval.rint = 0;
         acedSetVar(_T("ROLLOVERTIPS"), &rb);
     }
-
     if (acedGetVar(_T("QUADDISPLAY"), &rb) == RTNORM)
     {
         m_oldQuadDisplay = rb.resval.rint;
         rb.resval.rint = 0;
         acedSetVar(_T("QUADDISPLAY"), &rb);
     }
+}
 
+AutoSysVar::~AutoSysVar()
+{
+    resbuf rb{};
+    rb.restype = RTSHORT;
+    rb.resval.rint = m_oldRolloverTips;
+    acedSetVar(_T("ROLLOVERTIPS"), &rb);
+    rb.resval.rint = m_oldQuadDisplay;
+    acedSetVar(_T("QUADDISPLAY"), &rb);
+}
+
+//---------------------------------------------------------------------
+// BlockJig 
+BlockJig::BlockJig(const AcDbObjectId& btrid, double scale, double rotation)
+    : m_pRef(std::make_unique<AcDbBlockReference>(AcGePoint3d::kOrigin, btrid))
+{
     m_pRef->setDatabaseDefaults();
     AcGeMatrix3d matUcs;
     acedGetCurrentUCS(matUcs);
@@ -36,12 +48,6 @@ BlockJig::~BlockJig()
     acedRemoveWatchWinMsg(BlockJig::watchWinMsgFn);
     if (s_pActiveJig == this)
         s_pActiveJig = nullptr;
-    resbuf rb{};
-    rb.restype = RTSHORT;
-    rb.resval.rint = m_oldRolloverTips;
-    acedSetVar(_T("ROLLOVERTIPS"), &rb);
-    rb.resval.rint = m_oldQuadDisplay;
-    acedSetVar(_T("QUADDISPLAY"), &rb);
 }
 
 void BlockJig::watchWinMsgFn(const MSG* pMsg)

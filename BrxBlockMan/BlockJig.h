@@ -1,5 +1,16 @@
 #pragma once
 
+class AutoSysVar
+{
+public:
+    AutoSysVar();
+    ~AutoSysVar();
+
+private:
+    short m_oldRolloverTips{ 1 };
+    short m_oldQuadDisplay{ 1 };
+};
+
 //---------------------------------------------------------------------
 // BlockJig 
 #pragma once
@@ -8,6 +19,7 @@ class BlockJig : public AcEdJig
 private:
     AcGePoint3d m_curpnt;
     std::unique_ptr<AcDbBlockReference> m_pRef;
+    AutoSysVar autovar;
     bool m_bForceUpdate{ false };
 
     inline static BlockJig* s_pActiveJig{ nullptr };
@@ -28,9 +40,6 @@ public:
     Acad::PromptStatus doit();
     const AcGePoint3d& getPoint() const noexcept { return m_curpnt; }
     double getRotation() const { return m_pRef ? m_pRef->rotation() : 0.0; }
-
-    short m_oldRolloverTips{ 1 };
-    short m_oldQuadDisplay{ 1 };
 };
 
 //---------------------------------------------------------------------
