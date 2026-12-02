@@ -54,15 +54,14 @@ void BlockJig::watchWinMsgFn(const MSG* pMsg)
 {
     if (pMsg->message == WM_KEYDOWN && !(pMsg->lParam & 0x40000000) && s_pActiveJig != nullptr)
     {
-        constexpr double kHalfPi = std::numbers::pi / 2.0;
-
+        constexpr double kRotateStep = std::numbers::pi / 4.0; // 45 degrees in radians
         switch (pMsg->wParam)
         {
             case VK_RIGHT:
-                s_pActiveJig->rotateBy(-kHalfPi);
+                s_pActiveJig->rotateBy(-kRotateStep);
                 break;
             case VK_LEFT:
-                s_pActiveJig->rotateBy(kHalfPi);
+                s_pActiveJig->rotateBy(kRotateStep);
                 break;
             default:
                 break;
@@ -115,7 +114,7 @@ AcDbEntity* BlockJig::entity() const
 
 Acad::PromptStatus BlockJig::doit()
 {
-    setDispPrompt(_T("\nInsertion Point (Left/Right arrows to rotate 90°): "));
+    setDispPrompt(_T("\nInsertion Point (Left/Right arrows to rotate 45°): "));
     return (drag() == AcEdJig::kNormal) ? Acad::eNormal : Acad::eFailed;
 }
 
