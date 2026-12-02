@@ -359,11 +359,14 @@ void WxBlockPanel::OnPreviewLeftDClick(wxMouseEvent& event)
     event.Skip();
 }
 
+#include <wx/filename.h> // Ensure this is included at the top of your .cpp file
+
 void WxBlockPanel::OnDirCtrlRightClick(wxTreeEvent& event)
 {
     CAcModuleResourceOverride rsrc;
     wxString path = m_dirCtrl->GetPath();
     if (path.IsEmpty()) return;
+
     wxString lowerPath = path.Lower();
     if (lowerPath.EndsWith(".dwg"))
     {
@@ -375,8 +378,14 @@ void WxBlockPanel::OnDirCtrlRightClick(wxTreeEvent& event)
     }
     else
     {
+        // Extract just the folder name from the full path
+        wxFileName dirName = wxFileName::DirName(path);
+        wxString folderName = dirName.GetDirs().IsEmpty() ? dirName.GetVolume() : dirName.GetDirs().Last();
+
+        wxString msg = wxString::Format(L"Add folder \"%s\" to favorites?", folderName);
+
         int response = wxMessageBox(
-            L"Add this folder to favorites?",
+            msg,
             L"Add Favorites",
             wxYES_NO | wxICON_QUESTION,
             this
@@ -398,6 +407,7 @@ void WxBlockPanel::OnDirCtrlRightClick(wxTreeEvent& event)
         }
     }
 }
+
 
 void WxBlockPanel::SaveChoiceSetting()
 {
