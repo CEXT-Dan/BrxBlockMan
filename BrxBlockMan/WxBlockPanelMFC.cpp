@@ -293,27 +293,86 @@ void WxBlockPanel::NavigateToFolder(const wxString& folder)
 
 void WxBlockPanel::OnChoiceRightClick(wxMouseEvent& event)
 {
-    CAcModuleResourceOverride rsrc;
-    if (!m_choiceCtrl || m_choiceCtrl->IsEmpty()) return;
+    if (!m_choiceCtrl || m_choiceCtrl->IsEmpty())
+        return;
 
-    int response = wxMessageBox(
-        L"Are you sure you want to clear all favorite folders?",
-        L"Clear Favorites",
-        wxYES_NO | wxICON_QUESTION,
-        this
-    );
-
-    if (response == wxYES)
+    enum MenuIds
     {
-        m_choiceCtrl->Clear();
+        ID_MENU_REMOVE_CURRENT = wxID_HIGHEST + 10,
+        ID_MENU_CLEAR_FAVORITES
+    };
 
-        wxRegConfig config(wxT("Blockman"), wxT("CADExt"));
+    int sel = m_choiceCtrl->GetSelection();
 
-        config.DeleteEntry(wxT("/Settings/FavoritesCount"));
-        config.DeleteEntry(wxT("/Settings/ActiveFavorite"));
-        config.DeleteGroup(wxT("/Settings"));
-        config.Flush();
+    wxMenu menu;
+    if (sel != wxNOT_FOUND)
+    {
+        menu.Append(ID_MENU_REMOVE_CURRENT, L"Remove current favorite");
+        menu.AppendSeparator();
     }
+    menu.Append(ID_MENU_CLEAR_FAVORITES, L"Clear all favorites");
+
+    // Prevent wxMenuEvent from bubbling up to a null top-level parent in BricsCAD
+    auto swallowMenuEvent = [](wxMenuEvent& e) { /* do not call e.Skip() */ };
+    menu.Bind(wxEVT_MENU_OPEN, swallowMenuEvent);
+    menu.Bind(wxEVT_MENU_CLOSE, swallowMenuEvent);
+    menu.Bind(wxEVT_MENU_HIGHLIGHT, swallowMenuEvent);
+
+    menu.Bind(wxEVT_MENU, [this, sel](wxCommandEvent& cmdEvent) {
+        CAcModuleResourceOverride rsrc;
+
+        switch (cmdEvent.GetId())
+        {
+            case ID_MENU_REMOVE_CURRENT:
+            {
+                if (sel != wxNOT_FOUND && sel < (int)m_choiceCtrl->GetCount())
+                {
+                    m_choiceCtrl->Delete(sel);
+
+                    if (m_choiceCtrl->IsEmpty())
+                    {
+                        wxRegConfig config(wxT("Blockman"), wxT("CADExt"));
+                        config.DeleteEntry(wxT("/Settings/FavoritesCount"));
+                        config.DeleteEntry(wxT("/Settings/ActiveFavorite"));
+                        config.DeleteGroup(wxT("/Settings"));
+                        config.Flush();
+                    }
+                    else
+                    {
+                        // Select the item that took its place, or the last item if we deleted the end
+                        int nextSel = std::min(sel, (int)m_choiceCtrl->GetCount() - 1);
+                        m_choiceCtrl->SetSelection(nextSel);
+                        NavigateToFolder(m_choiceCtrl->GetString(nextSel));
+                        SaveChoiceSetting();
+                    }
+                }
+                break;
+            }
+            case ID_MENU_CLEAR_FAVORITES:
+            {
+                int response = wxMessageBox(
+                    L"Are you sure you want to clear all favorite folders?",
+                    L"Clear Favorites",
+                    wxYES_NO | wxICON_QUESTION,
+                    this
+                );
+
+                if (response == wxYES)
+                {
+                    m_choiceCtrl->Clear();
+
+                    wxRegConfig config(wxT("Blockman"), wxT("CADExt"));
+                    config.DeleteEntry(wxT("/Settings/FavoritesCount"));
+                    config.DeleteEntry(wxT("/Settings/ActiveFavorite"));
+                    config.DeleteGroup(wxT("/Settings"));
+                    config.Flush();
+                }
+                break;
+            }
+        }
+        });
+
+    m_choiceCtrl->PopupMenu(&menu, event.GetPosition());
 }
 
 void WxBlockPanel::OnChoiceChanged(wxCommandEvent& event)
