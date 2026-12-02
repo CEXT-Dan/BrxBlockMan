@@ -293,6 +293,8 @@ void WxBlockPanel::NavigateToFolder(const wxString& folder)
 
 void WxBlockPanel::OnChoiceRightClick(wxMouseEvent& event)
 {
+    CAcModuleResourceOverride rsrc;
+
     if (!m_choiceCtrl || m_choiceCtrl->IsEmpty())
         return;
 
@@ -318,58 +320,57 @@ void WxBlockPanel::OnChoiceRightClick(wxMouseEvent& event)
     menu.Bind(wxEVT_MENU_CLOSE, swallowMenuEvent);
     menu.Bind(wxEVT_MENU_HIGHLIGHT, swallowMenuEvent);
 
-    menu.Bind(wxEVT_MENU, [this, sel](wxCommandEvent& cmdEvent) {
-        CAcModuleResourceOverride rsrc;
-
-        switch (cmdEvent.GetId())
+    menu.Bind(wxEVT_MENU, [this, sel](wxCommandEvent& cmdEvent)
         {
-            case ID_MENU_REMOVE_CURRENT:
+            switch (cmdEvent.GetId())
             {
-                if (sel != wxNOT_FOUND && sel < (int)m_choiceCtrl->GetCount())
+                case ID_MENU_REMOVE_CURRENT:
                 {
-                    m_choiceCtrl->Delete(sel);
-
-                    if (m_choiceCtrl->IsEmpty())
+                    if (sel != wxNOT_FOUND && sel < (int)m_choiceCtrl->GetCount())
                     {
+                        m_choiceCtrl->Delete(sel);
+
+                        if (m_choiceCtrl->IsEmpty())
+                        {
+                            wxRegConfig config(wxT("Blockman"), wxT("CADExt"));
+                            config.DeleteEntry(wxT("/Settings/FavoritesCount"));
+                            config.DeleteEntry(wxT("/Settings/ActiveFavorite"));
+                            config.DeleteGroup(wxT("/Settings"));
+                            config.Flush();
+                        }
+                        else
+                        {
+                            // Select the item that took its place, or the last item if we deleted the end
+                            int nextSel = std::min(sel, (int)m_choiceCtrl->GetCount() - 1);
+                            m_choiceCtrl->SetSelection(nextSel);
+                            NavigateToFolder(m_choiceCtrl->GetString(nextSel));
+                            SaveChoiceSetting();
+                        }
+                    }
+                    break;
+                }
+                case ID_MENU_CLEAR_FAVORITES:
+                {
+                    int response = wxMessageBox(
+                        L"Are you sure you want to clear all favorite folders?",
+                        L"Clear Favorites",
+                        wxYES_NO | wxICON_QUESTION,
+                        this
+                    );
+
+                    if (response == wxYES)
+                    {
+                        m_choiceCtrl->Clear();
+
                         wxRegConfig config(wxT("Blockman"), wxT("CADExt"));
                         config.DeleteEntry(wxT("/Settings/FavoritesCount"));
                         config.DeleteEntry(wxT("/Settings/ActiveFavorite"));
                         config.DeleteGroup(wxT("/Settings"));
                         config.Flush();
                     }
-                    else
-                    {
-                        // Select the item that took its place, or the last item if we deleted the end
-                        int nextSel = std::min(sel, (int)m_choiceCtrl->GetCount() - 1);
-                        m_choiceCtrl->SetSelection(nextSel);
-                        NavigateToFolder(m_choiceCtrl->GetString(nextSel));
-                        SaveChoiceSetting();
-                    }
+                    break;
                 }
-                break;
             }
-            case ID_MENU_CLEAR_FAVORITES:
-            {
-                int response = wxMessageBox(
-                    L"Are you sure you want to clear all favorite folders?",
-                    L"Clear Favorites",
-                    wxYES_NO | wxICON_QUESTION,
-                    this
-                );
-
-                if (response == wxYES)
-                {
-                    m_choiceCtrl->Clear();
-
-                    wxRegConfig config(wxT("Blockman"), wxT("CADExt"));
-                    config.DeleteEntry(wxT("/Settings/FavoritesCount"));
-                    config.DeleteEntry(wxT("/Settings/ActiveFavorite"));
-                    config.DeleteGroup(wxT("/Settings"));
-                    config.Flush();
-                }
-                break;
-            }
-        }
         });
 
     m_choiceCtrl->PopupMenu(&menu, event.GetPosition());
@@ -420,6 +421,8 @@ void WxBlockPanel::OnPreviewLeftDClick(wxMouseEvent& event)
 
 void WxBlockPanel::OnDirCtrlRightClick(wxTreeEvent& event)
 {
+    CAcModuleResourceOverride rsrc;
+
     wxTreeItemId itemId = event.GetItem();
     if (!itemId.IsOk())
         return;
@@ -467,50 +470,43 @@ void WxBlockPanel::OnDirCtrlRightClick(wxTreeEvent& event)
     menu.Bind(wxEVT_MENU_HIGHLIGHT, swallowMenuEvent);
 
     // Handle menu selections
-    menu.Bind(wxEVT_MENU, [this, path, isDir](wxCommandEvent& cmdEvent) {
-        CAcModuleResourceOverride rsrc;
-
-        switch (cmdEvent.GetId())
+    menu.Bind(wxEVT_MENU, [this, path, isDir](wxCommandEvent& cmdEvent)
         {
-            case ID_MENU_ADD_FAVORITE:
+            switch (cmdEvent.GetId())
             {
-                if (int existingIndex = m_choiceCtrl->FindString(path); existingIndex == wxNOT_FOUND)
+                case ID_MENU_ADD_FAVORITE:
                 {
-                    int newIndex = m_choiceCtrl->Append(path);
-                    m_choiceCtrl->SetSelection(newIndex);
+                    if (int existingIndex = m_choiceCtrl->FindString(path); existingIndex == wxNOT_FOUND)
+                    {
+                        int newIndex = m_choiceCtrl->Append(path);
+                        m_choiceCtrl->SetSelection(newIndex);
+                    }
+                    else
+                    {
+                        m_choiceCtrl->SetSelection(existingIndex);
+                    }
+                    NavigateToFolder(path);
+                    SaveChoiceSetting();
+                    break;
                 }
-                else
+                case ID_MENU_OPEN_IN_CAD:
                 {
-                    m_choiceCtrl->SetSelection(existingIndex);
+                    m_selectedDb.reset();
+                    if (acDocManagerPtr()->isApplicationContext())
+                        acDocManagerPtr()->appContextOpenDocument(path.t_str());
+                    else
+                        acutPrintf(_T("\n[Error] Failed to acquire main Application Context.\n"));
+                    break;
                 }
-                NavigateToFolder(path);
-                SaveChoiceSetting();
-                break;
+                case ID_MENU_OPEN_EXPLORER:
+                {
+                    if (isDir)
+                        wxExecute(wxString::Format(L"explorer.exe \"%s\"", path));
+                    else
+                        wxExecute(wxString::Format(L"explorer.exe /select,\"%s\"", path));
+                    break;
+                }
             }
-            case ID_MENU_OPEN_IN_CAD:
-            {
-                m_selectedDb.reset();
-                if (acDocManagerPtr()->isApplicationContext())
-                    acDocManagerPtr()->appContextOpenDocument(path.t_str());
-                else
-                    acutPrintf(_T("\n[Error] Failed to acquire main Application Context.\n"));
-                break;
-            }
-            case ID_MENU_OPEN_EXPLORER:
-            {
-                if (isDir)
-                {
-                    // Opens the folder directly in Windows Explorer
-                    wxExecute(wxString::Format(L"explorer.exe \"%s\"", path));
-                }
-                else
-                {
-                    // Opens the parent folder in Windows Explorer and highlights the .dwg file
-                    wxExecute(wxString::Format(L"explorer.exe /select,\"%s\"", path));
-                }
-                break;
-            }
-        }
         });
 
     m_dirCtrl->GetTreeCtrl()->PopupMenu(&menu, event.GetPoint());
