@@ -78,6 +78,7 @@ void BlockJig::rotateBy(double angleRad)
     m_pRef->transformBy(rotMat);
     m_bForceUpdate = true;
     update();
+    acedRedraw(nullptr, 1);
 }
 
 AcEdJig::DragStatus BlockJig::sampler()
