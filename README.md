@@ -11,7 +11,7 @@ Block manager for BricsCAD V25, V26, V27
 - right click on a dwg to open it
 - right click on a folder to add it to favorites
 - right click on the dropdown ctrl to clear favorites
-- Left/Right arrows to rotate 90°
+- Left/Right arrows to rotate 45°
 
 
 Preview  ![Gui](./Resources/blkman.png)
