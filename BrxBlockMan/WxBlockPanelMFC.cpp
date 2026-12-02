@@ -359,55 +359,103 @@ void WxBlockPanel::OnPreviewLeftDClick(wxMouseEvent& event)
     event.Skip();
 }
 
-#include <wx/filename.h> // Ensure this is included at the top of your .cpp file
-
 void WxBlockPanel::OnDirCtrlRightClick(wxTreeEvent& event)
 {
-    CAcModuleResourceOverride rsrc;
-    wxString path = m_dirCtrl->GetPath();
-    if (path.IsEmpty()) return;
+    wxTreeItemId itemId = event.GetItem();
+    if (!itemId.IsOk())
+        return;
 
-    wxString lowerPath = path.Lower();
-    if (lowerPath.EndsWith(".dwg"))
+    // Select the right-clicked item so the visual selection matches the menu
+    m_dirCtrl->GetTreeCtrl()->SelectItem(itemId);
+    wxString path = m_dirCtrl->GetPath(itemId);
+    if (path.IsEmpty())
+        return;
+
+    bool isDir = wxFileName::DirExists(path);
+    bool isDwg = !isDir && path.Lower().EndsWith(".dwg");
+
+    // Ignore non-folder, non-.dwg files (remove this check if you still want "Open folder in Explorer" for other files)
+    if (!isDir && !isDwg)
+        return;
+
+    enum MenuIds
     {
-        m_selectedDb.reset();
-        if (acDocManagerPtr()->isApplicationContext())
-            acDocManagerPtr()->appContextOpenDocument(path.t_str());
-        else
-            acutPrintf(_T("\n[Error] Failed to acquire main Application Context.\n"));
-    }
-    else
+        ID_MENU_ADD_FAVORITE = wxID_HIGHEST + 1,
+        ID_MENU_OPEN_IN_CAD,
+        ID_MENU_OPEN_EXPLORER
+    };
+
+    wxMenu menu;
+
+    if (isDir)
     {
-        // Extract just the folder name from the full path
         wxFileName dirName = wxFileName::DirName(path);
         wxString folderName = dirName.GetDirs().IsEmpty() ? dirName.GetVolume() : dirName.GetDirs().Last();
 
-        wxString msg = wxString::Format(L"Add folder \"%s\" to favorites?", folderName);
-
-        int response = wxMessageBox(
-            msg,
-            L"Add Favorites",
-            wxYES_NO | wxICON_QUESTION,
-            this
-        );
-
-        if (response == wxYES)
-        {
-            if (int existingIndex = m_choiceCtrl->FindString(path); existingIndex == wxNOT_FOUND)
-            {
-                int newIndex = m_choiceCtrl->Append(path);
-                m_choiceCtrl->SetSelection(newIndex);
-            }
-            else
-            {
-                m_choiceCtrl->SetSelection(existingIndex);
-            }
-            NavigateToFolder(path);
-            SaveChoiceSetting();
-        }
+        menu.Append(ID_MENU_ADD_FAVORITE, wxString::Format(L"Add \"%s\" folder to favorites", folderName));
+        menu.Append(ID_MENU_OPEN_EXPLORER, L"Open folder in Explorer");
     }
-}
+    else if (isDwg)
+    {
+        menu.Append(ID_MENU_OPEN_IN_CAD, L"Open in CAD");
+        menu.Append(ID_MENU_OPEN_EXPLORER, L"Open folder in Explorer");
+    }
 
+    // Prevent wxMenuEvent from bubbling up to a null top-level parent in BricsCAD
+    auto swallowMenuEvent = [](wxMenuEvent& e) { /* do not call e.Skip() */ };
+    menu.Bind(wxEVT_MENU_OPEN, swallowMenuEvent);
+    menu.Bind(wxEVT_MENU_CLOSE, swallowMenuEvent);
+    menu.Bind(wxEVT_MENU_HIGHLIGHT, swallowMenuEvent);
+
+    // Handle menu selections
+    menu.Bind(wxEVT_MENU, [this, path, isDir](wxCommandEvent& cmdEvent) {
+        CAcModuleResourceOverride rsrc;
+
+        switch (cmdEvent.GetId())
+        {
+            case ID_MENU_ADD_FAVORITE:
+            {
+                if (int existingIndex = m_choiceCtrl->FindString(path); existingIndex == wxNOT_FOUND)
+                {
+                    int newIndex = m_choiceCtrl->Append(path);
+                    m_choiceCtrl->SetSelection(newIndex);
+                }
+                else
+                {
+                    m_choiceCtrl->SetSelection(existingIndex);
+                }
+                NavigateToFolder(path);
+                SaveChoiceSetting();
+                break;
+            }
+            case ID_MENU_OPEN_IN_CAD:
+            {
+                m_selectedDb.reset();
+                if (acDocManagerPtr()->isApplicationContext())
+                    acDocManagerPtr()->appContextOpenDocument(path.t_str());
+                else
+                    acutPrintf(_T("\n[Error] Failed to acquire main Application Context.\n"));
+                break;
+            }
+            case ID_MENU_OPEN_EXPLORER:
+            {
+                if (isDir)
+                {
+                    // Opens the folder directly in Windows Explorer
+                    wxExecute(wxString::Format(L"explorer.exe \"%s\"", path));
+                }
+                else
+                {
+                    // Opens the parent folder in Windows Explorer and highlights the .dwg file
+                    wxExecute(wxString::Format(L"explorer.exe /select,\"%s\"", path));
+                }
+                break;
+            }
+        }
+        });
+
+    m_dirCtrl->GetTreeCtrl()->PopupMenu(&menu, event.GetPoint());
+}
 
 void WxBlockPanel::SaveChoiceSetting()
 {
