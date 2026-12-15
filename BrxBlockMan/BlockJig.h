@@ -13,7 +13,6 @@ private:
 
 //---------------------------------------------------------------------
 // BlockJig 
-#pragma once
 class BlockJig : public AcEdJig
 {
 private:
